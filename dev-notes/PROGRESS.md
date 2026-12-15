@@ -1,5 +1,13 @@
 # Pipeline Progress — brandly-cli
 
+## Round 46/256 — fix(web): gate endpoint imports now_iso from io (regression from Round 44)
+
+- [x] **Regression found:** Round 44 consolidated `_now_iso` into `brandly_cli.io.now_iso` and removed it from `brandly_cli.web.state`, but `src/brandly_cli/web/routes/gate.py:48` lazily imported `_now_iso` from `web.state`. Calling the gate endpoint with a non-pass result raised `ImportError: cannot import name '_now_iso' from 'brandly_cli.web.state'`. Source-level contract tests never execute Python routes, so the regression was not caught by them.
+- [x] **TDD:** added `TestGateEndpointNowIsoImport` to `tests/test_web_security.py` — mocks `verify_element` to return a non-pass result, POSTs to `/api/projects/{id}/clips/{id}/gate`, asserts 200. **RED first** (ImportError) → **GREEN** after fix.
+- [x] **Fix:** `gate.py` now imports `now_iso` from `brandly_cli.io` (single source of truth) instead of `_now_iso` from `web.state`. Behavior-preserving.
+- [x] **Gates:** full suite `1877 passed, 1 skipped, 3 xfailed` (+1 vs Round 45 baseline); `ruff check src/ tests/` clean; `mypy` clean on touched file; bundle freshness clean.
+- [x] **Delivery:** branch `fix/web-gate-now-iso-import` → PR #334 → squash-merged as `c22427c`; branch deleted.
+
 ## Round 45/256 — refactor: make generate_readable_id docstring honest (dedup is caller's)
 
 - [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #2 (medium): `generate_readable_id()` docstring promised dedup logic ("Check if slug already exists, append counter if needed") that does not exist — the body just returns `generate_project_slug(name)`. The caller `cmd/production.init` (lines 148-152) implements its own dedup, so the function's contract was a lie.

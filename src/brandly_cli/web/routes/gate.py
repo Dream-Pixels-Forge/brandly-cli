@@ -45,8 +45,8 @@ async def run_gate(project_id: str, clip_id: str, request: Request) -> dict:
         clip_obj = state.get_clip(clip_id)
         if clip_obj:
             clip_obj.quality_status = status
-            from brandly_cli.web.state import _now_iso
-            clip_obj.updated_at = _now_iso()
+            from brandly_cli.io import now_iso
+            clip_obj.updated_at = now_iso()
             state.save()
 
     return {"status": status, "score": score}

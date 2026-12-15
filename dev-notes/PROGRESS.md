@@ -1,5 +1,12 @@
 # Pipeline Progress — brandly-cli
 
+## Round 45/256 — refactor: make generate_readable_id docstring honest (dedup is caller's)
+
+- [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #2 (medium): `generate_readable_id()` docstring promised dedup logic ("Check if slug already exists, append counter if needed") that does not exist — the body just returns `generate_project_slug(name)`. The caller `cmd/production.init` (lines 148-152) implements its own dedup, so the function's contract was a lie.
+- [x] **Fix:** removed the false comment and clarified in the docstring that slug uniqueness is *not* enforced by `generate_readable_id` — it's the caller's responsibility. No logic changed.
+- [x] **Verification:** `ruff check src/ tests/` clean; targeted init/project/production tests pass (137 passed). Behavior-preserving.
+- [x] **Delivery:** branch `refactor/fix-readable-id-docstring` → PR #333 → squash-merged as `b146121`; branch deleted.
+
 ## Round 44/256 — refactor: consolidate project-root walk-up into layout.resolve_brandly_root
 
 - [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #4 (medium): root-discovery walk-up duplicated — `brandly_cli.cli._get_root` and `brandly_cli.web.server._discover_root` implement the same 10-iteration walk looking for a `.brandly` marker. `cli._get_root` additionally handles `--root`, `$ROOT`, and `create` mode (kept); only the walk-up is shared. Divergence risk: the CLI and web studio could disagree on the project root when `brandly studio` runs without `--root`.

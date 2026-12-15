@@ -47,9 +47,11 @@ def generate_readable_id(name: str) -> str:
     Examples:
         "Samsung S26 Flagship Campaign" → "samsung-s26-flagship-campaign"
         "Pepsi Summer Vibes" → "pepsi-summer-vibes"
+
+    Slug uniqueness is *not* enforced here — the caller (e.g. ``brandly init``)
+    appends a timestamp when the slug already exists.
     """
     slug = generate_project_slug(name)
-    # Check if slug already exists, append counter if needed
     return slug
 
 

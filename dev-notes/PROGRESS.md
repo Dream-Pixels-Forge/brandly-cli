@@ -1,5 +1,14 @@
 # Pipeline Progress — brandly-cli
 
+## Round 44/256 — refactor: consolidate project-root walk-up into layout.resolve_brandly_root
+
+- [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #4 (medium): root-discovery walk-up duplicated — `brandly_cli.cli._get_root` and `brandly_cli.web.server._discover_root` implement the same 10-iteration walk looking for a `.brandly` marker. `cli._get_root` additionally handles `--root`, `$ROOT`, and `create` mode (kept); only the walk-up is shared. Divergence risk: the CLI and web studio could disagree on the project root when `brandly studio` runs without `--root`.
+- [x] **TDD:** `tests/test_root_discovery.py` — behavioral tests (find nearest ancestor store, fallback to start/cwd) + single-source tests (cli read mode agrees with layout; cli calls layout.resolve_brandly_root, not a local copy; web create_app uses the shared function; server has no local _discover_root). **RED first** (layout.resolve_brandly_root missing; server had local _discover_root), then **GREEN**.
+- [x] **Refactor:** added `layout.resolve_brandly_root(start=None)` — the single walk-up implementation (resolves result). `cli._get_root` read mode now returns `layout.resolve_brandly_root()`. Removed `web/server.py::_discover_root`; `create_app` calls `layout.resolve_brandly_root()`.
+- [x] **Gates:** full suite `1876 passed, 1 skipped, 3 xfailed` (+5 vs v0.15.8 baseline incl. issue #184 init-root regression tests); `ruff check src/ tests/` clean; `mypy` clean on 3 touched files; import-linter `2 kept, 0 broken`.
+- [x] **Delivery:** branch `refactor/consolidate-root-discovery` → PR #332 → CI green → squash-merged as `9322c58`; branch deleted.
+- [x] **Behavior:** behavior-preserving; no behavior change; no tests deleted/weakened.
+
 ## Round 43/256 — refactor: consolidate now_iso() into io.py single source
 
 - [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #1 (high): `now_iso()` duplicated across 4 modules — `io.py` (de-facto standard), `project_manager.py:156`, `minimax_client.py:449`, `web/state.py:348` each define their own local `_now_iso()`. A timestamp format change would require 4 independent edits and could diverge timestamps across project.json, cost records, and timeline state.

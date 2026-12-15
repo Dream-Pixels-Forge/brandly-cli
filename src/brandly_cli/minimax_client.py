@@ -9,6 +9,8 @@ from typing import Any
 import httpx
 from rich.console import Console
 
+from brandly_cli.io import now_iso
+
 console = Console()
 
 MINIMAX_BASE_URL = os.getenv(
@@ -137,7 +139,7 @@ async def generate_image(
         if batch and batch["success_count"] >= n:
             out = batch
             out["model"] = model
-            out["generated_at"] = _now_iso()
+            out["generated_at"] = now_iso()
             out["fallback_used"] = False
             return out
         if batch is not None:
@@ -167,13 +169,13 @@ async def generate_image(
             "urls": urls,
             "success_count": success,
             "failed_count": max(0, n - success),
-            "generated_at": _now_iso(),
+            "generated_at": now_iso(),
             "fallback_used": True,
         }
 
     single = await _generate_one()
     single["model"] = model
-    single["generated_at"] = _now_iso()
+    single["generated_at"] = now_iso()
     single["fallback_used"] = False
     return single
 
@@ -288,7 +290,7 @@ async def create_video_task(
         "task_id": task_id,
         "model": model,
         "status": "pending",
-        "created_at": _now_iso(),
+        "created_at": now_iso(),
     }
 
 
@@ -444,8 +446,3 @@ def _timestamp_to_iso(ts: int | None) -> str:
         return ""
     from datetime import datetime, timezone
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
-
-
-def _now_iso() -> str:
-    from datetime import datetime, timezone
-    return datetime.now(tz=timezone.utc).isoformat()

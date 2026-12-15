@@ -14,7 +14,7 @@ from typing import Any
 
 from brandly_cli import layout
 from brandly_cli.async_compat import run_async
-from brandly_cli.io import read_json, write_json
+from brandly_cli.io import now_iso, read_json, write_json
 from brandly_cli.types import ProjectData
 
 
@@ -90,15 +90,15 @@ class ProjectManager:
             # Auto-create with the updates as initial state
             initial: dict[str, Any] = {"id": project_id}
             initial.update(updates)
-            initial.setdefault("created_at", _now_iso())
-            initial["updated_at"] = _now_iso()
+            initial.setdefault("created_at", now_iso())
+            initial["updated_at"] = now_iso()
             new_proj = ProjectData.model_validate(initial)
             await self.create(new_proj)
             return new_proj
         merged = proj.to_dict()
         for key, value in updates.items():
             merged[key] = value
-        merged["updated_at"] = _now_iso()
+        merged["updated_at"] = now_iso()
         updated = ProjectData.model_validate(merged)
         write_json(self._project_path(project_id), updated.to_dict())
         return updated
@@ -151,12 +151,6 @@ class ProjectManager:
                     }
                 )
         return results
-
-
-def _now_iso() -> str:
-    from datetime import datetime, timezone
-
-    return datetime.now(timezone.utc).isoformat()
 
 
 def sync_production_state(
@@ -222,7 +216,7 @@ def sync_production_state(
                     updates["budget"] = cost_budget
 
         # Phase-transition timestamps (issue #36.5).
-        now = _now_iso()
+        now = now_iso()
         prev_phases = dict(proj.phases) if proj else {}
         if current_phase in prev_phases:
             phase = prev_phases[current_phase]

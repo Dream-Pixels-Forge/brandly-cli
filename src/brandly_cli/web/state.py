@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from brandly_cli import layout
+from brandly_cli.io import now_iso
 from brandly_cli.web.models import (
     Clip,
     ClipUpdate,
@@ -165,7 +166,7 @@ class TimelineState:
             clip.volume = updates.volume
         if updates.prompt is not None:
             clip.prompt = updates.prompt
-        clip.updated_at = _now_iso()
+        clip.updated_at = now_iso()
         self._recalculate_start_times()
         self.save()
         return clip
@@ -186,7 +187,7 @@ class TimelineState:
         clip = self.get_clip(clip_id)
         if clip:
             clip.status = status  # type: ignore[assignment]
-            clip.updated_at = _now_iso()
+            clip.updated_at = now_iso()
             self.save()
 
     def set_clip_file(self, clip_id: str, clip_path: str) -> None:
@@ -194,7 +195,7 @@ class TimelineState:
         if clip:
             clip.clip_path = clip_path
             clip.status = "generated"  # type: ignore[assignment]
-            clip.updated_at = _now_iso()
+            clip.updated_at = now_iso()
             self.save()
 
     def compute_quality_status(self, clip_id: str) -> str | None:
@@ -220,7 +221,7 @@ class TimelineState:
             q = result.status
             if q != PASS:
                 clip.quality_status = q  # type: ignore[assignment]
-                clip.updated_at = _now_iso()
+                clip.updated_at = now_iso()
                 self.save()
             return q
         except Exception:
@@ -278,8 +279,8 @@ class TimelineState:
         timeline = ProjectTimeline(
             project_id=self.project_id,
             clips=clips,
-            created_at=_now_iso(),
-            updated_at=_now_iso(),
+            created_at=now_iso(),
+            updated_at=now_iso(),
         )
         timeline._recalculate_start_times = lambda: None  # type: ignore
         # Set start times manually
@@ -315,8 +316,8 @@ class TimelineState:
             duration=duration or 5.0,
             actual_duration=duration,
             status="generated",
-            created_at=_now_iso(),
-            updated_at=_now_iso(),
+            created_at=now_iso(),
+            updated_at=now_iso(),
         )
 
 
@@ -343,11 +344,6 @@ def _write_atomic(path: Path, data: str) -> None:
         except OSError:
             pass
         raise
-
-
-def _now_iso() -> str:
-    from datetime import datetime, timezone
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _get_clip_duration(path: Path) -> float | None:

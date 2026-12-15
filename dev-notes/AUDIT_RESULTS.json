@@ -1,0 +1,117 @@
+{
+  "slice": "architecture and lean review",
+  "summary": "Read-only audit of brandly-cli for concrete defects and costly duplication caused by module boundaries: divergent rules in multiple places, dead/unreachable public surfaces, contradictory docs/capability claims, mixed-responsibility code causing bugs, and code that can be deleted safely. 8 findings identified, all supported by repo-wide grep and source reads. No files modified.",
+  "findings": [
+    {
+      "severity": "high",
+      "file": "src/brandly_cli/io.py",
+      "line": 131,
+      "title": "Duplicate now_iso() timestamp function across 4+ modules",
+      "failure_case": "Changing the timestamp format (e.g., adding microseconds for collision avoidance) requires editing 4 independent definitions. Inconsistent timestamps across project.json, cost records, and timeline state can break sorting, deduplication, and cross-file correlation. The io.py now_iso() is the de-facto standard but project_manager.py (line 156), minimax_client.py (line 449), and web/state.py (line 348) each define their own local _now_iso().",
+      "fix": "Consolidate to a single now_iso() in io.py. Replace local _now_iso() definitions in project_manager.py, minimax_client.py, and web/state.py with imports from brandly_cli.io. Remove datetime_iso() alias in io.py (same function, different name)."
+    },
+    {
+      "severity": "medium",
+      "file": "src/brandly_cli/io.py",
+      "line": 44,
+      "title": "generate_readable_id() docstring promises dedup logic that does not exist",
+      "failure_case": "Two projects with the same name receive the same ID. The docstring says 'Check if slug already exists, append counter if needed' but the body just returns generate_project_slug(name) with no dedup. The caller in cmd/production.py (lines 149-153) implements its own dedup check after calling generate_readable_id(), so the function's contract is a lie. If the caller's check ever changes or is bypassed, the second init silently overwrites the first project's state.",
+      "fix": "Either implement the dedup logic inside generate_readable_id() (check existing project IDs, append counter on collision), or update the docstring to match the implementation and document that dedup is the caller's responsibility."
+    },
+    {
+      "severity": "medium",
+      "file": "src/brandly_cli/layout.py",
+      "line": 373,
+      "title": "Dead code: ensure_project_dirs() is not called by any production code",
+      "failure_case": "ensure_project_dirs() creates the legacy .brandly/<id>/ tree (images/, videos/, audio/, 3d-spatial/, export/) which the v2 layout (ensure_project_tree) deliberately does not create. The docstring says 'No production code path calls this — the v2 tree comes from ensure_project_tree.' Only tests (test_issues_31_43.py, test_layout.py) reference it. Dead code increases maintenance surface, can diverge from the v2 layout, and may be accidentally invoked by new code assuming it is the current API.",
+      "fix": "Delete ensure_project_dirs() from layout.py. Repoint the two test callers to ensure_project_tree() or remove those test cases if they only test legacy behavior."
+    },
+    {
+      "severity": "medium",
+      "file": "src/brandly_cli/cli.py",
+      "line": 56,
+      "title": "Root-discovery logic mirrored: cli._get_root vs web.server._discover_root",
+      "failure_case": "cli.py _get_root() (line 56) and web/server.py _discover_root() (line 41) implement the same walk-up algorithm looking for a .brandly marker. The server.py docstring explicitly says 'Mirrors brandly_cli.cli._get_root'. If the algorithm changes (different marker, walk limit, env var precedence), one implementation gets updated and the other diverges, causing the CLI and web studio to disagree on project root when brandly timeline runs without --root.",
+      "fix": "Extract the shared root-discovery function into layout.py or io.py (e.g., resolve_brandly_root()). Import it in both cli.py and web/server.py. Remove the duplicate implementations."
+    },
+    {
+      "severity": "medium",
+      "file": "src/brandly_cli/cli.py",
+      "line": 41,
+      "title": "Deprecated re-export aliases in cli.py create a permanent migration path",
+      "failure_case": "cli.py lines 41-46 re-export _record_media_spend, _save_artifact, _print_gate_report, _human_review_gate, _write_review_note as aliases of functions from io.py and gates.py. The comment says these are kept 'until the cmd modules switch to the new modules', but 8+ cmd modules (generation.py, providers.py, gate.py, etc.) still import these aliases from cli.py instead of from the source modules. This makes cli.py an immutable coupling layer and prevents slimming it down.",
+      "fix": "Update each cmd module to import directly from brandly_cli.io and brandly_cli.gates. Remove the aliases from cli.py."
+    },
+    {
+      "severity": "medium",
+      "file": "src/brandly_cli/utils.py",
+      "line": 1,
+      "title": "Deprecated utils.py re-export shim still imported by 15+ test files",
+      "failure_case": "utils.py is a deprecated kitchen-sink re-export shim ('will be removed in a later release — import from io / planning directly'). Yet 15+ test files import generate_project_id, _read_production_plan_rows, production_plan_path, etc. from utils instead of from io/planning. Removing the shim (as the docstring threatens) breaks those tests. The shim also obscures real module dependencies.",
+      "fix": "Update test imports to use brandly_cli.io and brandly_cli.planning directly. Delete utils.py once all imports are migrated."
+    },
+    {
+      "severity": "low",
+      "file": "src/brandly_cli/agent_tools/production.py",
+      "line": 314,
+      "title": "Lazy from brandly_cli.io import now_iso inside agent_tools function bodies (~20 occurrences)",
+      "failure_case": "Each agent_tools sub-module function performs from brandly_cli.io import now_iso, write_json inside the function body rather than at module top. This repeats import machinery on every tool invocation, marginally slowing hot paths, and makes dependency tracing and refactoring of io.py harder. Examples: agent_tools/production.py:314, agent_tools/production.py:525, agent_tools/documents.py:14.",
+      "fix": "Move all from brandly_cli.io import ... statements to the top of each agent_tools sub-module."
+    },
+    {
+      "severity": "low",
+      "file": "src/brandly_cli/cmd/brand.py",
+      "line": 21,
+      "title": "cmd modules import private _get_root from cli.py across module boundary",
+      "failure_case": "8+ cmd modules (brand.py, metrics.py, team.py, takes.py, publish.py, plugin.py, gate.py, post.py, tools.py, providers.py) import _get_root (a private function with underscore prefix) from brandly_cli.cli. cli.py is the Click registration layer, not a library module. Using its private internals couples command logic to click context, prevents testing commands without click, and blocks refactoring of cli.py.",
+      "fix": "Move _get_root (and _ffmpeg_available, _ffprobe_available where imported) into brandly_cli.io or a new shared module. Import from there in both cli.py and the cmd modules."
+    }
+  ],
+  "not_checked": [
+    "Web frontend TypeScript/React source files (web/src/*.tsx) — architectural duplication between SPA and Python contract tests was not examined",
+    "Provider clients ark_client.py, audio_client.py — not checked for cross-client duplication of retry/backoff logic",
+    "skills/ directory — bundled Agent Skills not audited for duplication with agent_tools",
+    "dev-notes/ historical audits — explicitly excluded per instructions (may be stale)",
+    "Git history and closed issues — not reviewed for regressions",
+    "Performance/load testing — no benchmarks run; expected load is single-user local CLI",
+    "MCP server protocol compliance — not checked",
+    "pyproject.toml dependency versions and pinning — not audited",
+    ".env / secrets handling beyond io.py SSRF guard — not deeply reviewed",
+    "The async_compat.py dual-context helper — not checked for all call sites",
+    "Web static assets (built SPA in src/brandly_cli/web/static/) — not compared against source"
+  ],
+  "commands_run": [
+    "ls -la /home/dimona/Dream-Pixels-Forge/Dev/cli/brandly-cli/",
+    "find src -type f -name '*.py' | head -80",
+    "find web -type f \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \\) | head -80",
+    "read src/brandly_cli/cli.py",
+    "read src/brandly_cli/layout.py",
+    "read src/brandly_cli/constants.py",
+    "read src/brandly_cli/project_manager.py",
+    "read src/brandly_cli/config_store.py",
+    "read src/brandly_cli/agnes_client.py (partial, 50KB limit)",
+    "read src/brandly_cli/io.py",
+    "read src/brandly_cli/agent_tools/__init__.py",
+    "read src/brandly_cli/agent_tools/project.py",
+    "read src/brandly_cli/web/server.py (first 100 lines)",
+    "read src/brandly_cli/cost_tracker.py (first 100 lines)",
+    "grep def now_iso/_now_iso/datetime_iso/generate_project_id across src/",
+    "grep def save_artifact/download_file/fetch_image_atomic across src/",
+    "grep ensure_project_dirs across src/",
+    "grep generate_readable_id/generate_project_id/generate_project_slug across src/ and tests/",
+    "grep _now_iso/now_iso usage across src/ (all callers)",
+    "read src/brandly_cli/io.py lines 30-60 (generate_readable_id body)",
+    "read src/brandly_cli/cmd/production.py lines 140-170 (caller dedup workaround)",
+    "grep ensure_project_dirs only in tests (no production callers)",
+    "read src/brandly_cli/utils.py (deprecated re-export shim)",
+    "read src/brandly_cli/minimax_client.py tail (local _now_iso)",
+    "read src/brandly_cli/web/state.py tail (local _now_iso)",
+    "read src/brandly_cli/project_manager.py around line 156 (local _now_iso)",
+    "read src/brandly_cli/web/server.py lines 30-60 (_discover_root mirror)",
+    "grep save_artifact across src/ (cli.py re-export pattern)",
+    "grep from brandly_cli.cli import across cmd/ (private API usage)",
+    "grep from brandly_cli.utils import across src/ (none in production)",
+    "grep from brandly_cli.utils import across tests/ (15+ test files)",
+    "grep from brandly_cli.io import now_iso across agent_tools/ (lazy imports)"
+  ]
+}

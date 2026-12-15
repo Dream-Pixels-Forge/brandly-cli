@@ -420,3 +420,32 @@ class TestRateLimiting:
         monkeypatch.undo()
         assert res_b.status_code == 200, res_b.text
 
+
+class TestGateEndpointNowIsoImport:
+    """Regression test for the Round 44 ``now_iso`` consolidation.
+
+    ``gate.py`` lazily imports ``_now_iso`` from ``brandly_cli.web.state``
+    (line 48), but ``_now_iso`` was consolidated into
+    ``brandly_cli.io.now_iso`` and removed from ``web.state``. Calling the
+    gate endpoint with a non-pass result reaches that import and would raise
+    ``ImportError``. The source-level contract tests never execute the route,
+    so this regression was not caught by them.
+
+    The endpoint must resolve ``now_iso`` from ``brandly_cli.io`` instead.
+    """
+
+    def test_gate_endpoint_resolves_now_iso_without_import_error(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from brandly_cli import quality_gate
+        from brandly_cli.quality_gate import GateResult
+
+        async def fake_verify(media, *, use_ai, root, project_id, write_report):
+            return GateResult(status="warn", score=60)
+
+        monkeypatch.setattr(quality_gate, "verify_element", fake_verify)
+
+        res = client.post("/api/projects/my-proj/clips/c1/gate")
+        assert res.status_code == 200, res.text
+        assert res.json()["status"] == "warn"
+

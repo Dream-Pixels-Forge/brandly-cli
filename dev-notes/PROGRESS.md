@@ -1,5 +1,14 @@
 # Pipeline Progress — brandly-cli
 
+## Round 43/256 — refactor: consolidate now_iso() into io.py single source
+
+- [x] **Survey:** `dev-notes/AUDIT_RESULTS.json` finding #1 (high): `now_iso()` duplicated across 4 modules — `io.py` (de-facto standard), `project_manager.py:156`, `minimax_client.py:449`, `web/state.py:348` each define their own local `_now_iso()`. A timestamp format change would require 4 independent edits and could diverge timestamps across project.json, cost records, and timeline state.
+- [x] **TDD:** `tests/test_io.py` — structural test asserting the 3 modules reuse `io.now_iso` and define no local `_now_iso`, plus an ISO-8601 behavioral test. **RED first** (modules had local `_now_iso` and didn't import `io.now_iso`), then **GREEN** after the refactor.
+- [x] **Refactor:** `project_manager.py`, `minimax_client.py`, `web/state.py` now import `now_iso` from `brandly_cli.io`; all 12 call sites switched; local `_now_iso()` definitions deleted. `io.py` duplicate `_now_iso = now_iso` alias removed (the `utils.py` re-export shim's import at `io.py:136` retained).
+- [x] **Gates:** full suite `1871 passed, 1 skipped, 3 xfailed` (+2 vs v0.15.8 baseline); `ruff check src/ tests/` clean; `mypy` clean on 4 touched files; import-linter `2 kept, 0 broken`.
+- [x] **Delivery:** branch `refactor/consolidate-now-iso-timestamp` → PR #331 → CI green → squash-merged as `c71cd61`; branch deleted.
+- [x] **Behavior:** behavior-preserving; no behavior change; no tests deleted/weakened.
+
 ## Round 42/256 — v0.15.8 Governance-doc drift correction (AGENTS.md §4 + design spec)
 
 - [x] **Survey:** with the code TODO-free, the remaining risk was in the governance docs every agent must read. A Paper check for a take-editor artboard (deferral P3) was attempted but Paper Desktop was not running; the repo's own `dev-notes/DESIGN-STUDIO-SHELL.md` §7 enumerates artboards 01–07 and contains **no** take-editor screen, so P3's deferral is still correct.

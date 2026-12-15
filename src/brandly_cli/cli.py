@@ -79,15 +79,9 @@ def _get_root(ctx: click.Context, *, create: bool = False) -> Path:
     # Auto-detect: walk up from cwd looking for a .brandly marker.
     # This prevents double-nesting when the user runs brandly from inside
     # .brandly/<project-id>/ (the common case on Windows).
-    candidate = cwd
-    for _ in range(10):  # safety limit
-        if (candidate / ".brandly").is_dir():
-            return candidate
-        parent = candidate.parent
-        if parent == candidate:
-            break
-        candidate = parent
-    return cwd
+    # Delegates to layout.resolve_brandly_root — the single implementation
+    # shared with the web studio (see brandly_cli.web.server.create_app).
+    return layout.resolve_brandly_root()
 
 
 def _warn_if_ancestor_store(cwd: Path) -> bool:

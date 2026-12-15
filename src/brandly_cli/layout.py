@@ -138,6 +138,28 @@ def _check(category: str, allowed: tuple[str, ...], default: str = "general") ->
 # ---------------------------------------------------------------------------
 
 
+def resolve_brandly_root(start: str | Path | None = None) -> Path:
+    """Walk up from ``start`` (or cwd) looking for a ``.brandly`` marker.
+
+    Returns the nearest ancestor directory containing ``.brandly``, else
+    ``start``/cwd. The result is resolved.
+
+    This is the single implementation of the project-root walk-up used by
+    both the CLI (``brandly_cli.cli._get_root`` read mode) and the web
+    studio (``brandly_cli.web.server.create_app``) so they always agree on
+    the project root when no ``--root`` is supplied.
+    """
+    origin = (Path(start) if start else Path.cwd()).resolve()
+    candidate = origin
+    for _ in range(10):  # safety limit
+        if (candidate / ".brandly").is_dir():
+            return candidate
+        if candidate.parent == candidate:
+            break
+        candidate = candidate.parent
+    return origin
+
+
 def brandly_dir(root: str | Path) -> Path:
     """Return ``<root>/.brandly``."""
     return Path(root) / ".brandly"

@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from brandly_cli import __version__
+from brandly_cli import __version__, layout
 from brandly_cli.web import deps, security
 from brandly_cli.web.routes import cast as cast_route
 from brandly_cli.web.routes import clips, export, gate, projects, timeline, waveform
@@ -33,23 +33,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Cleanup on shutdown
 
 
-def _discover_root(start: Path | None = None) -> Path:
-    """Return the nearest ancestor containing ``.brandly``, else ``start``/cwd.
-
-    Mirrors ``brandly_cli.cli._get_root`` so the server and the CLI agree on the
-    project root when ``brandly timeline`` runs without ``--root``.
-    """
-    origin = (start or Path.cwd()).resolve()
-    candidate = origin
-    for _ in range(10):
-        if (candidate / ".brandly").is_dir():
-            return candidate
-        if candidate.parent == candidate:
-            break
-        candidate = candidate.parent
-    return origin
-
-
 def create_app(root: str | Path | None = None, *, token: str | None = None) -> FastAPI:
     """Create the FastAPI application, bound to ``root``.
 
@@ -62,7 +45,7 @@ def create_app(root: str | Path | None = None, *, token: str | None = None) -> F
         version=__version__,
         lifespan=lifespan,
     )
-    app.state.root = Path(root).resolve() if root else _discover_root()
+    app.state.root = Path(root).resolve() if root else layout.resolve_brandly_root()
     app.state.brandly_token = token
     app.add_middleware(security.LocalGuardMiddleware, token=token)
     app.add_middleware(security.SecurityHeadersMiddleware)
